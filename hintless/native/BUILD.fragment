@@ -1,0 +1,14 @@
+# Merge these targets into the upstream hintless_simplepir/BUILD file.
+# The labels below refer to source files added by this application.
+cc_binary(
+    name = "pir_server_stdio",
+    srcs = ["//pir-taxonomic-classifier/hintless/native:server_stdio.cc",
+            "//pir-taxonomic-classifier/hintless/native:pir_config.h"],
+    deps = [":server", ":database_hwy", ":serialization_cc_proto"],
+)
+cc_binary(
+    name = "pir_client_cli",
+    srcs = ["//pir-taxonomic-classifier/hintless/native:client_cli.cc",
+            "//pir-taxonomic-classifier/hintless/native:pir_config.h"],
+    deps = [":client", ":serialization_cc_proto"],
+)
