@@ -1,0 +1,57 @@
+
+module(
+    name = "smact",
+    version = "0.1.0",
+)
+
+bazel_dep(
+    name = "hintless_pir",
+    version = "0.0.0",
+)
+
+local_path_override(
+    module_name = "hintless_pir",
+    path = "hintless_pir",
+)
+
+# Apply the archive overrides required by Google's HintlessPIR module.
+# Overrides in dependency modules are not inherited by the root module.
+
+archive_override(
+    module_name = "protobuf",
+    integrity = "sha256-mvdpd/lyYjQXZikNZrDRgnMHibNK2A3YMQ8+omVYGVk=",
+    strip_prefix = "protobuf-9ed3f7fb76c3aa2384b6bf3ef5f434896d3db5ab",
+    urls = [
+        "https://github.com/google/protobuf/archive/9ed3f7fb76c3aa2384b6bf3ef5f434896d3db5ab.zip",
+    ],
+)
+
+archive_override(
+    module_name = "tink_cc",
+    integrity = "sha256-jzhD0HxEC3Qm4NIX663zXRZRkbuNwgnpwvhE2/sAOBE=",
+    strip_prefix = "tink-cc-c3deba7cc1ceccbeab35b60e7ffd045c4b0842b2",
+    urls = [
+        "https://github.com/tink-crypto/tink-cc/archive/c3deba7cc1ceccbeab35b60e7ffd045c4b0842b2.zip",
+    ],
+)
+
+archive_override(
+    module_name = "highway",
+    integrity = "sha256-D23t9Y1xakgX5CqNAxJbm9tkovlgHsKtDIUIxKG5l9k=",
+    strip_prefix = "highway-9ce2d10c8a1153674fe74ce31ab50e44bbce317e",
+    urls = [
+        "https://github.com/google/highway/archive/9ce2d10c8a1153674fe74ce31ab50e44bbce317e.zip",
+    ],
+)
+
+archive_override(
+    module_name = "shell-encryption",
+    integrity = "sha256-ujQ5dxau/uCF7QAY9j2XbxREXOQaDmdE2fNSw68LnV4=",
+    strip_prefix = "shell-encryption-61c9af6da23c08358c3c595e810f7f4d9a919345",
+    urls = [
+        "https://github.com/google/shell-encryption/archive/61c9af6da23c08358c3c595e810f7f4d9a919345.zip",
+    ],
+)
+
+
+bazel_dep(name = "rules_cc", version = "0.2.17")

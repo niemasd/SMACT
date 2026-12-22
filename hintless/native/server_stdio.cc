@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "hintless/native/pir_config.h"
+#include "pir_config.h"
 #include "hintless_simplepir/server.h"
 
 static std::string Unhex(const std::string& s) {

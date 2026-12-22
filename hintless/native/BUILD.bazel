@@ -1,0 +1,23 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "pir_server_stdio",
+    srcs = ["server_stdio.cc", "pir_config.h"],
+    deps = [
+        "@hintless_pir//hintless_simplepir:server",
+        "@hintless_pir//hintless_simplepir:parameters",
+        "@hintless_pir//hintless_simplepir:serialization_cc_proto",
+    ],
+)
+
+cc_binary(
+    name = "pir_client_cli",
+    srcs = ["client_cli.cc", "pir_config.h"],
+    deps = [
+        "@hintless_pir//hintless_simplepir:client",
+        "@hintless_pir//hintless_simplepir:parameters",
+        "@hintless_pir//hintless_simplepir:serialization_cc_proto",
+    ],
+)
