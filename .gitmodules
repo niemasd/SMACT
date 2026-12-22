@@ -1,0 +1,3 @@
+[submodule "hintless_pir"]
+	path = hintless_pir
+	url = https://github.com/google/hintless_pir.git
