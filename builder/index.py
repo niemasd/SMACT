@@ -57,6 +57,9 @@ def write_database(entries: dict[int,int], output: Path, capacity=16, load_facto
     # number of real buckets and db_rows*db_cols is the PIR record count.
     rows=max(1, math.ceil(math.sqrt(n)))
     cols=math.ceil(n/rows)
+    # HintlessPIR requires an even number of database columns.
+    if cols % 2:
+        cols += 1
     output.mkdir(parents=True,exist_ok=True)
     db=output/"buckets.bin"
     with db.open("wb") as f:
