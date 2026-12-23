@@ -100,10 +100,6 @@ The minimizer implementation is a transparent canonical rolling-minimizer baseli
 
 The intended privacy layer is HintlessPIR. PIR does not hide client IP address, timing, request count, or message sizes. Do not expose the plaintext development endpoint or an unreviewed prototype deployment to the public internet. See [SECURITY.md](SECURITY.md) and [HintlessPIR integration](hintless/INTEGRATION.md).
 
-## How to cite
-
-Citation metadata is provided in [`CITATION.cff`](CITATION.cff). GitHub can use this file to display a citation for the repository. See [CHANGELOG.md](CHANGELOG.md) for project changes.
-
 ## License
 
 The top-level `LICENSE` contains the GNU General Public License, version 3. The HintlessPIR submodule and other dependencies retain their own license and notice requirements; consult their upstream license files before redistribution.
