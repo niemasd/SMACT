@@ -1,28 +1,45 @@
 # SMACT
 
-SMACT is a prototype for taxonomic classification using minimizer lookups over a fixed-record database and a browser client backed by HintlessPIR.
+SMACT is a research prototype for taxonomic classification using minimizer lookups over a fixed-record database and a browser client backed by HintlessPIR.
 
-> **Project status:** This is an engineering prototype, not a production-ready secure classifier or a drop-in Kraken2 replacement. The minimizer and classification algorithms are documented baselines. See [Kraken2 compatibility](docs/COMPATIBILITY.md) and the security notes below.
+> **Project status:** SMACT is an engineering prototype. It is not a production-ready secure classifier or a drop-in Kraken2 replacement. Its minimizer and classification algorithms are documented baselines, not bit-for-bit Kraken2 implementations. See [Kraken2 compatibility](docs/COMPATIBILITY.md) and [Security](SECURITY.md).
 
-## What is in the repository?
+## Repository layout
 
 - `builder/` — builds a deterministic minimizer-to-taxonomy database from FASTA and NCBI-style `nodes.dmp`.
-- `server/` — HTTP gateway for a persistent native HintlessPIR worker. The older local plaintext server is for development only.
-- `hintless/` — native and WebAssembly adapters around Google's HintlessPIR implementation.
+- `server/` — HTTP gateway for a persistent native HintlessPIR worker. `server/app.py` is a plaintext development server only.
+- `hintless/` — native and WebAssembly adapters around the pinned Google HintlessPIR dependency.
 - `web/` — browser FASTQ interface, sequential PIR requests, and a bounded local LRU bucket cache.
-- `examples/multibucket/` — small reproducible integration fixture with known expected classifications.
+- `examples/multibucket/` — small integration fixture with expected classifications.
+- `tests/` — unit tests for the Python builder components.
 
 ## Requirements
 
-The Python database builder requires Python 3.10+ and the packages in `requirements.txt`.
+The Python builder requires Python 3.10+ and the packages in `requirements.txt`.
 
-The complete browser/PIR workflow additionally requires the toolchain versions and dependencies described in [the WebAssembly build guide](hintless/wasm/BUILDING.md), plus a working native HintlessPIR server build. Native and WebAssembly builds depend on the upstream HintlessPIR source and its C++ dependency graph.
+The full browser/PIR workflow additionally requires Bazel 9.4.0, Emscripten 3.1.69, LLVM/LLD 19, Node.js, and the Linux toolchain layout configured in `tools/wasm_probe/cc_toolchain_config.bzl`. The current WASM toolchain uses fixed Debian paths; it is not yet a portable macOS or Windows build.
 
-## Quick start: build a database
+Clone with the HintlessPIR submodule:
 
 ```bash
-python -m venv .venv
+git clone --recurse-submodules https://github.com/niemasd/SMACT.git
+cd SMACT
+```
+
+For an existing checkout, initialize or update the pinned submodule:
+
+```bash
+git submodule update --init --recursive
+```
+
+## Quick start: Python builder
+
+The Python-only builder can be used without building the native PIR server or WASM client:
+
+```bash
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 
 python -m builder.build \
@@ -33,19 +50,27 @@ python -m builder.build \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-This creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The fixture deliberately uses small minimizer parameters; they are not recommended production settings.
+This creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small minimizer parameters are chosen for the fixture and are not recommended production settings.
 
 ## Run the browser integration example
 
-After building the native HintlessPIR worker and WebAssembly client, follow [Build and run](docs/BUILD_AND_RUN.md) to start the worker/gateway and frontend. In particular, serve the frontend with the repository's header-enabled server:
+Follow [Build and run](docs/BUILD_AND_RUN.md) for the native and WASM builds. The configured WASM Bazel target uses Emscripten `SINGLE_FILE=1`, so the output is copied into the frontend as one JavaScript file:
+
+```bash
+cp -L bazel-bin/hintless/wasm/pir_client web/pir_client.js
+```
+
+Start the native PIR gateway and the frontend in separate terminals:
+
+```bash
+python run_gateway.py --database build/multibucket
+```
 
 ```bash
 python web/serve.py
 ```
 
-Open <http://127.0.0.1:8000>, set the server URL to `http://localhost:8080` if that is where the gateway is listening, select `examples/multibucket/reads.fastq`, and run classification.
-
-See [the multibucket walkthrough](examples/multibucket/README.md) for expected TaxIDs and cache behavior.
+Open <http://127.0.0.1:8000>, leave the Server URL at `http://localhost:8080`, select `examples/multibucket/reads.fastq`, and run classification. See [the multibucket walkthrough](examples/multibucket/README.md) for expected TaxIDs.
 
 ## Database builder input
 
@@ -54,13 +79,15 @@ See [the multibucket walkthrough](examples/multibucket/README.md) for expected T
 - Supply multiple FASTA files by repeating `--fasta`.
 - The builder records input hashes and database parameters in `manifest.json`.
 
-This prototype expects FASTA input with TaxIDs already attached. It is not a converter for Kraken2's compact database format and does not automatically create accession-to-TaxID mappings.
+This prototype expects FASTA input with TaxIDs already attached. It does not convert Kraken2's compact database format or create accession-to-TaxID mappings automatically.
 
 ## Database format
 
 - The database is a fixed-record array of buckets.
 - Each slot is encoded as `<QII`: 64-bit minimizer key, 32-bit TaxID, and 32-bit flags.
 - The occupied flag distinguishes a stored key of zero from an empty slot.
+- `bucket_count` is the number of addressable buckets.
+- The PIR matrix is padded to `db_rows * db_cols`; this padded size is `pir_record_count`.
 - Bucket selection and collision handling are deterministic for a given manifest.
 - The builder fails rather than silently overflowing a bucket.
 - The manifest records database dimensions, parameters, hashes, and format version.
@@ -69,12 +96,18 @@ This prototype expects FASTA input with TaxIDs already attached. It is not a con
 
 The minimizer implementation is a transparent canonical rolling-minimizer baseline, not a bit-for-bit port of Kraken2's scanner. Browser scoring is also a baseline and should not be described as Kraken2-equivalent. See [COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-The intended privacy layer is HintlessPIR. PIR does not hide client IP address, timing, request count, or message sizes. Do not expose the plaintext development endpoint or an unreviewed prototype deployment to the public internet. See [HintlessPIR integration](hintless/INTEGRATION.md).
+The intended privacy layer is HintlessPIR. PIR does not hide client IP address, timing, request count, or message sizes. Do not expose the plaintext development endpoint or an unreviewed prototype deployment to the public internet. See [SECURITY.md](SECURITY.md) and [HintlessPIR integration](hintless/INTEGRATION.md).
+
+## License
+
+The top-level `LICENSE` contains the GNU General Public License, version 3. The HintlessPIR submodule and other dependencies retain their own license and notice requirements; consult their upstream license files before redistribution.
 
 ## Documentation
 
 - [Build and run the full application](docs/BUILD_AND_RUN.md)
 - [Multibucket browser integration walkthrough](examples/multibucket/README.md)
 - [WebAssembly client build](hintless/wasm/BUILDING.md)
-- [HintlessPIR integration boundary](hintless/INTEGRATION.md)
+- [HintlessPIR integration](hintless/INTEGRATION.md)
 - [Kraken2 compatibility notes](docs/COMPATIBILITY.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)

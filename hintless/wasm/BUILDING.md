@@ -1,55 +1,75 @@
 # Build the HintlessPIR browser client
 
-The browser client is a WebAssembly build of the native HintlessPIR client adapter. JavaScript transports serialized protobuf request/response bytes; it does not implement the PIR cryptography.
+The browser client is a WebAssembly build of the HintlessPIR client adapter. JavaScript transports serialized protobuf request/response bytes; it does not implement the PIR cryptography.
 
-> **Build status:** The dependency graph includes upstream HintlessPIR, SHELL Encryption, protobuf, Abseil, Eigen, and related C++ dependencies. Emscripten compatibility depends on the exact upstream revision and toolchain. Treat the commands below as a build procedure to validate against the checked-out source, not as a guarantee that every upstream dependency is already Emscripten-clean.
+The current repository target uses Emscripten `SINGLE_FILE=1`. The generated WebAssembly payload is embedded in the JavaScript output, so the browser setup uses one file: `web/pir_client.js`.
 
-## Requirements
+## Requirements and supported environment
 
-Use the toolchain versions documented by the current repository environment/build configuration. The documented setup has used:
+The checked-in Bazel toolchain currently assumes a Debian/Ubuntu-style Linux environment with:
 
-- Emscripten (`emcc` and `em++`);
-- LLVM/LLD;
+- Bazel 9.4.0;
+- Emscripten 3.1.69 (`emcc`, `em++`, `emar`);
+- LLVM/LLD 19;
 - Node.js;
-- Bazel;
-- the HintlessPIR source dependency initialized at the revision expected by this checkout.
+- the pinned `hintless_pir` submodule initialized.
 
-Verify the tools before building:
+The custom toolchain in `tools/wasm_probe/cc_toolchain_config.bzl` contains absolute paths such as `/usr/bin/em++` and `/usr/lib/llvm-19`. Other operating systems or installation layouts are not yet supported without adapting the toolchain configuration.
+
+Verify the installed tools:
 
 ```bash
+bazel --version
 emcc --version
 em++ --version
+emar --version
 node --version
-bazel --version
 em-config EMSCRIPTEN_ROOT
 ```
 
-Initialize the HintlessPIR dependency using the repository's configured submodule/dependency mechanism. If it is a Git submodule:
+Initialize the pinned dependency from the repository root:
 
 ```bash
 git submodule update --init --recursive
+git submodule status hintless_pir
 ```
 
-If the checkout does not define HintlessPIR as a submodule, use the source location and revision specified by the repository's native build configuration. Do not silently substitute an arbitrary upstream revision.
+The expected submodule revision is recorded in the root Git tree and is currently `812babf1a742d08b303bf2c603dafe5916955773`.
 
-## Build approach
+## Build
 
-Build the native HintlessPIR adapter first and confirm it works with the matching upstream APIs. Then build the client and all transitive dependencies for WebAssembly. Do not link native `.o` files into a WebAssembly binary.
+From the SMACT repository root:
 
-A Bazel Emscripten toolchain is preferable because it ensures that protobuf, SHELL Encryption, Abseil, Eigen, and all other dependencies are compiled for the same target. Architecture-specific dependencies may require supported scalar implementations or platform guards.
+```bash
+bazel build --config=wasm //hintless/wasm:pir_client
+```
 
-The C ABI source is `hintless/wasm/client_abi.cc`. Its exported operations are consumed by `web/pir_transport.js`.
+The output target is:
 
-## Required Emscripten settings and exports
+```text
+bazel-bin/hintless/wasm/pir_client
+```
 
-The generated module must:
-- use a modularized factory named `createPirModule` (or match the factory name imported by the browser code);
-- enable `-sWASM_BIGINT=1`, because the JavaScript transport passes 64-bit arguments as `BigInt`;
-- allow memory growth if required by the client;
-- export the C ABI functions used by `web/pir_transport.js`;
-- expose the heap view used by the transport.
+Copy the generated JavaScript module into the web directory:
 
-The current transport expects these C exports:
+```bash
+cp -L bazel-bin/hintless/wasm/pir_client web/pir_client.js
+```
+
+The active Bazel target is `hintless/wasm/BUILD.bazel`. Its Emscripten link options specify:
+
+- `-sMODULARIZE=1`;
+- `-sEXPORT_NAME=createPirModule`;
+- `-sSINGLE_FILE=1`;
+- `-sALLOW_MEMORY_GROWTH=1`;
+- `-sWASM_BIGINT=1`;
+- the required C ABI exports and both `HEAPU8` and `HEAPU32`.
+
+Because `SINGLE_FILE=1` is enabled, a separate `pir_client.wasm` file is not expected for this target. Keep the generated `pir_client.js` from the same build as the native worker.
+
+## C ABI contract
+
+The C ABI is implemented in `hintless/wasm/client_abi.cc`. The browser transport in `web/pir_transport.js` expects:
 
 ```text
 _malloc
@@ -60,22 +80,11 @@ _pir_recover_response
 _pir_free
 ```
 
-It also expects the Emscripten `HEAPU8` view.
-
-## Output files
-
-Place the generated artifacts in `web/`:
-
-```text
-web/pir_client.js
-web/pir_client.wasm
-```
-
-The HTML loads `pir_client.js`; the module loader must be able to find the matching `.wasm` file. Keep the generated JavaScript and WASM files from the same build.
+It also expects the Emscripten `HEAPU8` and `HEAPU32` views; both are explicitly exported by the Bazel target. `WASM_BIGINT` is required because database dimensions and record indices cross the JS/WASM boundary as 64-bit integers.
 
 ## Verify in the browser
 
-Start the gateway and frontend as described in [docs/BUILD_AND_RUN.md](../../docs/BUILD_AND_RUN.md). The frontend must be served with the COOP/COEP headers provided by:
+Build the native worker, start the gateway, and serve the frontend as described in [docs/BUILD_AND_RUN.md](../../docs/BUILD_AND_RUN.md). The frontend must be served with the COOP/COEP headers provided by:
 
 ```bash
 python web/serve.py
@@ -85,7 +94,8 @@ Then run the [multibucket integration fixture](../../examples/multibucket/README
 
 ## Common failures
 
-- **BigInt conversion errors:** rebuild with `-sWASM_BIGINT=1` and use the current `web/pir_transport.js`.
-- **Module or WASM file not found:** ensure both generated files are in `web/` and the JS loader points to the matching WASM filename.
-- **Cross-origin isolation errors:** serve the frontend using `python web/serve.py`; a generic static server may omit required COOP/COEP headers.
-- **Linker failures in dependencies:** confirm every dependency is being compiled for the WebAssembly target. Native object files cannot be linked into the WASM module.
+- **BigInt conversion errors:** rebuild with the repository's `--config=wasm` target and retain `-sWASM_BIGINT=1`.
+- **Module not found:** confirm `web/pir_client.js` exists and was copied from the current Bazel output.
+- **Cross-origin isolation errors:** serve the frontend using `python web/serve.py`.
+- **Linker failures in dependencies:** confirm all dependencies are compiled for the WebAssembly target. Native object files cannot be linked into the WASM module.
+- **Toolchain paths do not exist:** the current custom toolchain expects the Debian/Ubuntu filesystem layout documented above.

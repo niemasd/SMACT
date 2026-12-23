@@ -20,6 +20,6 @@ cc_binary(
         "-sALLOW_MEMORY_GROWTH=1",
         "-sWASM_BIGINT=1",
         "-sEXPORTED_FUNCTIONS=[\"_malloc\",\"_free\",\"_pir_client_init\",\"_pir_generate_request\",\"_pir_recover_response\",\"_pir_free\"]",
-        "-sEXPORTED_RUNTIME_METHODS=[\"HEAPU8\"]",
+        "-sEXPORTED_RUNTIME_METHODS=[\"HEAPU8\",\"HEAPU32\"]",
     ],
 )

@@ -23,22 +23,38 @@ python -m builder.build \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-The build should create `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`.
+The build creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small `k=11`, `l=9`, `spaces=0` settings are specific to this fixture.
 
-The small `k=11`, `l=9`, `spaces=0` settings are chosen for this fixture. They are not intended as recommended settings for a production reference database.
+## 2. Build the native and browser clients
 
-## 2. Start the PIR service and browser
+From the repository root:
 
-Follow [the full build/run guide](../../docs/BUILD_AND_RUN.md) to:
-1. build and start the native HintlessPIR worker/gateway on port 8080;
-2. place the generated `pir_client.js` and `pir_client.wasm` in `web/`;
-3. start the frontend using `python web/serve.py` on port 8000.
+```bash
+git submodule update --init --recursive
+bazel build //hintless/native:pir_server_stdio
+bazel build --config=wasm //hintless/wasm:pir_client
+cp -L bazel-bin/hintless/wasm/pir_client web/pir_client.js
+```
 
-Open <http://127.0.0.1:8000>. Set **Server URL** to the gateway (for a local run, `http://localhost:8080`), select `examples/multibucket/reads.fastq`, and click **Classify sequentially**.
+The current WASM target uses `SINGLE_FILE=1`, so only `web/pir_client.js` is needed.
 
-## 3. Expected classifications
+## 3. Start the gateway and frontend
 
-The expected TaxIDs are:
+In the first terminal:
+
+```bash
+python run_gateway.py --database build/multibucket
+```
+
+In a second terminal:
+
+```bash
+python web/serve.py
+```
+
+Open <http://127.0.0.1:8000>. Set **Server URL** to `http://localhost:8080`, select `examples/multibucket/reads.fastq`, and click **Classify sequentially**.
+
+## 4. Expected classifications
 
 | Read | Expected TaxID | Interpretation |
 |---|---:|---|
@@ -51,21 +67,22 @@ The expected TaxIDs are:
 | `mixed_A_B` | 10 | Lowest shared genus for species A and B |
 | `ambiguous_N` | 1 | Root; no informative minimizers |
 
-The browser should report all eight reads as processed. Minimizer counts and cache-hit counts are implementation details and can vary if the index or client changes; the TaxID assignments above are the fixture's expected results for the documented parameters.
+The browser should report all eight reads as processed. Minimizer counts and cache-hit counts are implementation details and can vary if the index or client changes; the TaxID assignments above are the expected results for the documented parameters.
 
-## 4. What this example checks
+## 5. What this example checks
 
 - Species-level lookups for each of the three references.
 - A mixed read whose informative minimizers map to two species under the same genus; the result should be their shared genus, TaxID 10.
 - An all-`N` read, which produces no informative minimizers and resolves to the taxonomy root, TaxID 1.
 - Repeated reads and reuse of cached buckets by the browser's LRU cache.
 - Sequential browser requests through the gateway and native PIR worker.
+- Uppercase normalization of input read sequences.
 
 The browser status line includes the total number of local cache hits. The first reads populate the cache; later reads should reuse cached bucket records.
 
-## 5. Troubleshooting
+## Troubleshooting
 
 - If the manifest or taxonomy fails to load, confirm the Server URL and that the gateway is running.
-- If public parameters return HTTP 503, wait for native preprocessing to finish and confirm the worker wrote `pir_public_params.pb` where the gateway expects it.
+- If public parameters return HTTP 503, wait for native preprocessing to finish and inspect the gateway terminal for worker errors.
 - If the browser reports a cross-origin isolation error, start the frontend with `python web/serve.py`.
-- If the WASM module fails to initialize, verify that both generated files are in `web/` and were built with BigInt support (`-sWASM_BIGINT=1`).
+- If the WASM module fails to initialize, verify that `web/pir_client.js` exists and came from the current `--config=wasm` build.

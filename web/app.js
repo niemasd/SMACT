@@ -1,28 +1,233 @@
 import { createPirClient } from "./pir_transport.js";
-const $=id=>document.getElementById(id);
+const $ = id => document.getElementById(id);
+
 class LRU {
-  constructor(maxBytes){this.max=maxBytes;this.bytes=0;this.map=new Map()}
-  get(k){if(!this.map.has(k))return null;const v=this.map.get(k);this.map.delete(k);this.map.set(k,v);return v}
-  set(k,v){const size=v.byteLength;if(this.map.has(k)){this.bytes-=this.map.get(k).byteLength;this.map.delete(k)}if(size>this.max)return;while(this.bytes+size>this.max){const key=this.map.keys().next().value;this.bytes-=this.map.get(key).byteLength;this.map.delete(key)}this.map.set(k,v);this.bytes+=size}
+  constructor(maxBytes) {
+    this.max = maxBytes;
+    this.bytes = 0;
+    this.map = new Map();
+  }
+  get(key) {
+    if (!this.map.has(key)) return null;
+    const value = this.map.get(key);
+    this.map.delete(key);
+    this.map.set(key, value);
+    return value;
+  }
+  set(key, value) {
+    const size = value.byteLength;
+    if (this.map.has(key)) {
+      this.bytes -= this.map.get(key).byteLength;
+      this.map.delete(key);
+    }
+    if (size > this.max) return;
+    while (this.bytes + size > this.max && this.map.size > 0) {
+      const oldest = this.map.keys().next().value;
+      this.bytes -= this.map.get(oldest).byteLength;
+      this.map.delete(oldest);
+    }
+    this.map.set(key, value);
+    this.bytes += size;
+  }
 }
-const DNA={A:0,C:1,G:2,T:3};
-function revcomp(x,n){let y=0n;for(let i=0;i<n;i++){y=(y<<2n)| (3n-(x&3n));x>>=2n}return y}
-function canonical(s){let x=0n;for(const c of s){if(!(c in DNA))return null;x=(x<<2n)|BigInt(DNA[c])}const r=revcomp(x,s.length);return x<r?x:r}
-function spacedMask(l,s){const p="1".repeat(l-2*s)+"01".repeat(s);let mask=0n;for(const c of p)mask=(mask<<2n)|(c==="1"?3n:0n);return mask}
-function getMinimizers(seq,k,l,spaces){const mask=spacedMask(l,spaces),out=[];for(let i=0;i+k<=seq.length;i++){const km=seq.slice(i,i+k);if(!/^[ACGT]+$/.test(km))continue;let best=null;for(let j=0;j+l<=km.length;j++){const c=canonical(km.slice(j,j+l))&mask;if(best===null||c<best)best=c}if(best!==null&&(out.length===0||out.at(-1)!==best))out.push(best)}return out}
-function bucketIndex(m,seed,n){let x=(m^BigInt(seed))&((1n<<64n)-1n);x^=x>>30n;x=(x*0xbf58476d1ce4e5b9n)&((1n<<64n)-1n);x^=x>>27n;x=(x*0x94d049bb133111ebn)&((1n<<64n)-1n);x^=x>>31n;return Number(x%BigInt(n))}
-function parseFastq(text){const lines=text.replace(/\r/g,"").split("\n"),out=[];for(let i=0;i+3<lines.length;i+=4){if(!lines[i].startsWith("@"))continue;out.push({name:lines[i].slice(1),seq:lines[i+1].trim(),qual:lines[i+3].trim()})}return out}
-function parseNodes(txt){const p=new Map();for(const line of txt.split("\n")){const a=line.split("|").map(x=>x.trim());if(a.length>=2&&a[0])p.set(Number(a[0]),Number(a[1]))}return p}
-function classify(taxids,parents){const scores=new Map();for(const id of taxids){if(!id)continue;let x=id,seen=new Set();while(!seen.has(x)){seen.add(x);scores.set(x,(scores.get(x)||0)+1);const p=parents.get(x);if(p===undefined||p===x)break;x=p}}let best=1,bestScore=-1;for(const [id,s] of scores){if(s>bestScore||(s===bestScore&&depth(id,parents)>depth(best,parents))){best=id;bestScore=s}}return best}
-function depth(id,p){let d=0,seen=new Set();while(p.has(id)&&p.get(id)!==id&&!seen.has(id)){seen.add(id);id=p.get(id);d++}return d}
-async function main(){const server=$("server").value.replace(/\/$/,"");const file=$("fastq").files[0];if(!file){$("status").textContent="Choose a FASTQ file.";return}
-$("status").textContent="Loading manifest and taxonomy…";const [mr,tr]=await Promise.all([fetch(server+"/manifest"),fetch(server+"/taxonomy")]);if(!mr.ok||!tr.ok)throw Error("Could not load server manifest/taxonomy");const m=await mr.json(),parents=parseNodes(await tr.text());
-const pir=await createPirClient(server,m);const cache=new LRU(Number($("cache").value)*1024*1024),reads=parseFastq(await file.text());let totalHits=0,done=0;$("results").innerHTML="";
-for(const read of reads){const mins=getMinimizers(read.seq,m.k,m.l,m.minimizer_spaces),taxids=[];let hits=0;
- for(const min of mins){const idx=bucketIndex(min,BigInt(m.seed),m.bucket_count);let raw=cache.get(idx);if(raw){hits++}else{raw=await pir.lookup(idx);cache.set(idx,raw)}
- const dv=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);for(let off=0;off<raw.length;off+=16){const key=dv.getBigUint64(off,true);if((dv.getUint32(off+12,true)&1)!==0 && key===min){taxids.push(dv.getUint32(off+8,true));break}}
- }
- const taxid=classify(taxids,parents);const tr=document.createElement("tr");for(const v of [read.name,taxid,mins.length,hits]){const td=document.createElement("td");td.textContent=v;tr.append(td)}$("results").append(tr);totalHits+=hits;done++;$("status").textContent=`Processed ${done}/${reads.length} reads. Local cache hits: ${totalHits}. Requests are sequential.`
+
+const DNA = { A: 0, C: 1, G: 2, T: 3 };
+
+function revcomp(code, length) {
+  let result = 0n;
+  for (let i = 0; i < length; i++) {
+    result = (result << 2n) | (3n - (code & 3n));
+    code >>= 2n;
+  }
+  return result;
 }
+
+function canonical(sequence) {
+  let code = 0n;
+  for (const base of sequence) {
+    if (!(base in DNA)) return null;
+    code = (code << 2n) | BigInt(DNA[base]);
+  }
+  const reverse = revcomp(code, sequence.length);
+  return code < reverse ? code : reverse;
 }
-$("run").addEventListener("click",()=>main().catch(e=>$("status").textContent="Error: "+e.message));
+
+function spacedMask(length, spaces) {
+  const pattern = "1".repeat(length - 2 * spaces) + "01".repeat(spaces);
+  let mask = 0n;
+  for (const bit of pattern) {
+    mask = (mask << 2n) | (bit === "1" ? 3n : 0n);
+  }
+  return mask;
+}
+
+function getMinimizers(sequence, k, l, spaces) {
+  const mask = spacedMask(l, spaces);
+  const output = [];
+  for (let i = 0; i + k <= sequence.length; i++) {
+    const kmer = sequence.slice(i, i + k);
+    if (!/^[ACGT]+$/.test(kmer)) continue;
+    let best = null;
+    for (let j = 0; j + l <= kmer.length; j++) {
+      const value = canonical(kmer.slice(j, j + l)) & mask;
+      if (best === null || value < best) best = value;
+    }
+    if (best !== null && (output.length === 0 || output.at(-1) !== best)) {
+      output.push(best);
+    }
+  }
+  return output;
+}
+
+function bucketIndex(minimizer, seed, count) {
+  let value = (minimizer ^ BigInt(seed)) & ((1n << 64n) - 1n);
+  value ^= value >> 30n;
+  value = (value * 0xbf58476d1ce4e5b9n) & ((1n << 64n) - 1n);
+  value ^= value >> 27n;
+  value = (value * 0x94d049bb133111ebn) & ((1n << 64n) - 1n);
+  value ^= value >> 31n;
+  return Number(value % BigInt(count));
+}
+
+function parseFastq(text) {
+  const lines = text.replace(/\r/g, "").split("\n");
+  const reads = [];
+  for (let i = 0; i + 3 < lines.length; i += 4) {
+    if (!lines[i]) continue;
+    if (!lines[i].startsWith("@") || !lines[i + 2].startsWith("+")) {
+      throw new Error(`Malformed FASTQ record near line ${i + 1}`);
+    }
+    const sequence = lines[i + 1].trim().toUpperCase();
+    const quality = lines[i + 3].trim();
+    if (sequence.length !== quality.length) {
+      throw new Error(`Sequence/quality length mismatch for ${lines[i].slice(1)}`);
+    }
+    reads.push({ name: lines[i].slice(1), sequence, quality });
+  }
+  return reads;
+}
+
+function parseNodes(text) {
+  const parents = new Map();
+  for (const line of text.split("\n")) {
+    const fields = line.split("|").map(value => value.trim());
+    if (fields.length >= 2 && fields[0]) {
+      parents.set(Number(fields[0]), Number(fields[1]));
+    }
+  }
+  return parents;
+}
+
+function depth(taxid, parents) {
+  let result = 0;
+  const seen = new Set();
+  while (parents.has(taxid) && parents.get(taxid) !== taxid && !seen.has(taxid)) {
+    seen.add(taxid);
+    taxid = parents.get(taxid);
+    result++;
+  }
+  return result;
+}
+
+function classify(taxids, parents) {
+  const scores = new Map();
+  for (const id of taxids) {
+    if (!id) continue;
+    let current = id;
+    const seen = new Set();
+    while (!seen.has(current)) {
+      seen.add(current);
+      scores.set(current, (scores.get(current) || 0) + 1);
+      const parent = parents.get(current);
+      if (parent === undefined || parent === current) break;
+      current = parent;
+    }
+  }
+  let best = 1;
+  let bestScore = -1;
+  for (const [id, score] of scores) {
+    if (score > bestScore || (score === bestScore && depth(id, parents) > depth(best, parents))) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+async function main() {
+  const server = $("server").value.replace(/\/$/, "");
+  const file = $("fastq").files[0];
+  if (!file) {
+    $("status").textContent = "Choose a FASTQ file.";
+    return;
+  }
+
+  $("status").textContent = "Loading manifest and taxonomy…";
+  const [manifestResponse, taxonomyResponse] = await Promise.all([
+    fetch(server + "/manifest"),
+    fetch(server + "/taxonomy"),
+  ]);
+  if (!manifestResponse.ok || !taxonomyResponse.ok) {
+    throw new Error("Could not load server manifest/taxonomy");
+  }
+  const manifest = await manifestResponse.json();
+  const parents = parseNodes(await taxonomyResponse.text());
+  const pir = await createPirClient(server, manifest);
+  const cache = new LRU(Number($("cache").value) * 1024 * 1024);
+  const reads = parseFastq(await file.text());
+  let totalHits = 0;
+  let completed = 0;
+  $("results").innerHTML = "";
+
+  for (const read of reads) {
+    const minimizers = getMinimizers(
+      read.sequence,
+      manifest.k,
+      manifest.l,
+      manifest.minimizer_spaces,
+    );
+    const taxids = [];
+    let cacheHits = 0;
+
+    for (const minimizer of minimizers) {
+      const index = bucketIndex(minimizer, manifest.seed, manifest.bucket_count);
+      let raw = cache.get(index);
+      if (raw) {
+        cacheHits++;
+      } else {
+        raw = await pir.lookup(index);
+        cache.set(index, raw);
+      }
+
+      const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      for (let offset = 0; offset < raw.length; offset += 16) {
+        const key = view.getBigUint64(offset, true);
+        const flags = view.getUint32(offset + 12, true);
+        if ((flags & 1) !== 0 && key === minimizer) {
+          taxids.push(view.getUint32(offset + 8, true));
+          break;
+        }
+      }
+    }
+
+    const taxid = classify(taxids, parents);
+    const row = document.createElement("tr");
+    for (const value of [read.name, taxid, minimizers.length, cacheHits]) {
+      const cell = document.createElement("td");
+      cell.textContent = value;
+      row.append(cell);
+    }
+    $("results").append(row);
+    totalHits += cacheHits;
+    completed++;
+    $("status").textContent =
+      `Processed ${completed}/${reads.length} reads. ` +
+      `Local cache hits: ${totalHits}. Requests are sequential.`;
+  }
+}
+
+$("run").addEventListener("click", () => {
+  main().catch(error => {
+    $("status").textContent = "Error: " + error.message;
+  });
+});
