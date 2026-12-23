@@ -60,12 +60,13 @@ Check that the output contains:
 
 ```text
 build/
-  buckets.bin
-  manifest.json
-  nodes.dmp
+  multibucket/
+    buckets.bin
+    manifest.json
+    nodes.dmp
 ```
 
-The manifest contains the database dimensions (`db_rows`, `db_cols`), addressable `bucket_count`, padded `pir_record_count`, bucket capacity, record size, minimizer parameters, and input hashes. The native worker consumes the padded matrix. Its dimensions and record bit size must agree with this manifest.
+The manifest at `build/multibucket/manifest.json` contains the database dimensions (`db_rows`, `db_cols`), addressable `bucket_count`, padded `pir_record_count`, bucket capacity, record size, minimizer parameters, and input hashes. The native worker consumes the padded matrix. Its dimensions and record bit size must agree with this manifest.
 
 For a larger database, provide FASTA files whose headers contain `kraken:taxid|TAXID`, and repeat `--fasta` for each input file. The corresponding TaxIDs must exist in `nodes.dmp`. This builder does not convert a Kraken2 compact database or create accession-to-TaxID mappings.
 
@@ -173,7 +174,7 @@ Initialize the submodule and verify that `git submodule status hintless_pir` rep
 
 ### `PIR public parameters are not ready` / HTTP 503
 
-The worker has not completed preprocessing or has exited. Check the gateway terminal for worker stderr. The gateway uses a fresh temporary worker directory for each launch.
+The worker has not completed preprocessing or has exited. Check the gateway terminal for worker stderr. The gateway uses a fresh temporary worker directory for each run.
 
 ### Browser cannot load the WASM module
 

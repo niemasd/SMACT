@@ -52,7 +52,7 @@ python -m builder.build \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-This creates `build/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small minimizer parameters are chosen for the fixture and are not recommended production settings.
+This creates `build/multibucket/manifest.json`, `build/multibucket/buckets.bin`, and `build/multibucket/nodes.dmp`. The small minimizer parameters are chosen for the fixture and are not recommended production settings.
 
 ## Run the browser integration example
 

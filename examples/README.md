@@ -23,7 +23,7 @@ python -m builder.build \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-The build creates `build/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small `k=11`, `l=9`, `spaces=0` settings are specific to this fixture.
+The build creates `build/multibucket/manifest.json`, `build/multibucket/buckets.bin`, and `build/multibucket/nodes.dmp`. The small `k=11`, `l=9`, `spaces=0` settings are specific to this fixture.
 
 ## 2. Build the native and browser clients
 
