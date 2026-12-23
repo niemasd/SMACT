@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 import pytest
 from builder.minimizers import minimizers,spaced_mask,canonical_code
 def test_reverse_complement_canonical():

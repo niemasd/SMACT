@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 from pathlib import Path
 from builder.index import bucket_index,encode_bucket,decode_bucket,write_database,lookup_local
 def test_bucket_roundtrip():

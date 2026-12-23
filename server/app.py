@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 """INSECURE development lookup API. Replace with the HintlessPIR adapter."""
 import argparse, json
 from pathlib import Path

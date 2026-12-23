@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 """Transparent canonical rolling-minimizer baseline.
 
 This is deliberately NOT represented as a bit-exact port of Kraken2's

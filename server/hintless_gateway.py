@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 """HTTP gateway for a persistent native HintlessPIR stdio worker."""
 from __future__ import annotations
 

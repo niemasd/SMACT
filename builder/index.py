@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 """Deterministic fixed-bucket index format and builder."""
 from __future__ import annotations
 import hashlib, json, math, struct

@@ -1,3 +1,4 @@
+#! /usr/bin/env python3
 """Start the local HintlessPIR gateway using the checked-in Bazel worker."""
 from __future__ import annotations
 
