@@ -113,4 +113,3 @@ The top-level `LICENSE` contains the GNU General Public License, version 3. The 
 - [Kraken2 compatibility notes](docs/COMPATIBILITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
-- [Citation metadata](CITATION.cff)
