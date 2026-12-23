@@ -16,14 +16,14 @@ Run from the repository root:
 
 ```bash
 python -m builder.build \
-  --fasta examples/multibucket/reference.fasta \
-  --nodes examples/multibucket/nodes.dmp \
+  --fasta examples/reference.fasta \
+  --nodes examples/nodes.dmp \
   --output build/multibucket \
   --k 11 --l 9 --spaces 0 \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-The build creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small `k=11`, `l=9`, `spaces=0` settings are specific to this fixture.
+The build creates `build/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small `k=11`, `l=9`, `spaces=0` settings are specific to this fixture.
 
 ## 2. Build the native and browser clients
 
@@ -52,7 +52,7 @@ In a second terminal:
 python web/serve.py
 ```
 
-Open <http://127.0.0.1:8000>. Set **Server URL** to `http://localhost:8080`, select `examples/multibucket/reads.fastq`, and click **Classify sequentially**.
+Open <http://127.0.0.1:8000>. Set **Server URL** to `http://localhost:8080`, select `examples/reads.fastq`, and click **Classify sequentially**.
 
 ## 4. Expected classifications
 

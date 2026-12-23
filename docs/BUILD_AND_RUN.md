@@ -49,8 +49,8 @@ python -m pytest -q
 
 ```bash
 python -m builder.build \
-  --fasta examples/multibucket/reference.fasta \
-  --nodes examples/multibucket/nodes.dmp \
+  --fasta examples/reference.fasta \
+  --nodes examples/nodes.dmp \
   --output build/multibucket \
   --k 11 --l 9 --spaces 0 \
   --bucket-capacity 8 --load-factor 0.50
@@ -59,7 +59,7 @@ python -m builder.build \
 Check that the output contains:
 
 ```text
-build/multibucket/
+build/
   buckets.bin
   manifest.json
   nodes.dmp
@@ -161,7 +161,7 @@ The browser currently expects standard four-line FASTQ records. Read sequences a
 
 ## 8. Verify the integration
 
-Use the reproducible fixture and expected results in [examples/multibucket/README.md](../examples/multibucket/README.md).
+Use the reproducible fixture and expected results in [examples/README.md](../examples/README.md).
 
 The browser status line reports processed reads and local cache hits. The current client performs sequential lookups. Repeated reads should reuse cached bucket records, reducing the number of PIR requests after the first read has populated the cache.
 

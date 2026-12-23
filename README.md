@@ -12,7 +12,7 @@ TaxaPIR is a research prototype for taxonomic classification using minimizer loo
 - `server/` — HTTP gateway for a persistent native HintlessPIR worker. `server/app.py` is a plaintext development server only.
 - `hintless/` — native and WebAssembly adapters around the pinned Google HintlessPIR dependency.
 - `web/` — browser FASTQ interface, sequential PIR requests, and a bounded local LRU bucket cache.
-- `examples/multibucket/` — small integration fixture with expected classifications.
+- `examples/` — small integration fixture with expected classifications.
 - `tests/` — unit and gateway smoke tests.
 
 ## Requirements
@@ -45,14 +45,14 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 
 python -m builder.build \
-  --fasta examples/multibucket/reference.fasta \
-  --nodes examples/multibucket/nodes.dmp \
+  --fasta examples/reference.fasta \
+  --nodes examples/nodes.dmp \
   --output build/multibucket \
   --k 11 --l 9 --spaces 0 \
   --bucket-capacity 8 --load-factor 0.50
 ```
 
-This creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small minimizer parameters are chosen for the fixture and are not recommended production settings.
+This creates `build/manifest.json`, `buckets.bin`, and `nodes.dmp`. The small minimizer parameters are chosen for the fixture and are not recommended production settings.
 
 ## Run the browser integration example
 
@@ -72,7 +72,7 @@ python run_gateway.py --database build/multibucket
 python web/serve.py
 ```
 
-Open <http://127.0.0.1:8000>, leave the Server URL at `http://localhost:8080`, select `examples/multibucket/reads.fastq`, and run classification. See [the multibucket walkthrough](examples/multibucket/README.md) for expected TaxIDs.
+Open <http://127.0.0.1:8000>, leave the Server URL at `http://localhost:8080`, select `examples/reads.fastq`, and run classification. See [the multibucket walkthrough](examples/README.md) for expected TaxIDs.
 
 ## Database builder input
 
@@ -107,7 +107,7 @@ The top-level `LICENSE` contains the GNU General Public License, version 3. The 
 ## Documentation
 
 - [Build and run the full application](docs/BUILD_AND_RUN.md)
-- [Multibucket browser integration walkthrough](examples/multibucket/README.md)
+- [Multibucket browser integration walkthrough](examples/README.md)
 - [WebAssembly client build](hintless/wasm/BUILDING.md)
 - [HintlessPIR integration](hintless/INTEGRATION.md)
 - [Kraken2 compatibility notes](docs/COMPATIBILITY.md)

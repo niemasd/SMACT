@@ -42,7 +42,7 @@ node --check --input-type=module < web/pir_transport.js
 
 The GitHub Actions workflow runs Python tests on Python 3.10, 3.11, and 3.12, and checks the browser JavaScript syntax. Native and WASM builds still require the Linux toolchain described in [the build guide](docs/BUILD_AND_RUN.md).
 
-For a full browser integration check, follow [the multibucket walkthrough](examples/multibucket/README.md). The automated gateway test uses a mock worker; it does not test the cryptographic implementation or replace the real native/WASM end-to-end check.
+For a full browser integration check, follow [the multibucket walkthrough](examples/README.md). The automated gateway test uses a mock worker; it does not test the cryptographic implementation or replace the real native/WASM end-to-end check.
 
 ## Making changes
 

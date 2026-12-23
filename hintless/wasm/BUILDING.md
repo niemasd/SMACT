@@ -90,7 +90,7 @@ Build the native worker, start the gateway, and serve the frontend as described 
 python web/serve.py
 ```
 
-Then run the [multibucket integration fixture](../../examples/multibucket/README.md). It exercises species-level results, a mixed-genus result, an all-ambiguous read, and repeated-read cache reuse.
+Then run the [multibucket integration fixture](../../examples/README.md). It exercises species-level results, a mixed-genus result, an all-ambiguous read, and repeated-read cache reuse.
 
 ## Common failures
 
