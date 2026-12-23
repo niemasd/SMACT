@@ -4,7 +4,7 @@ export async function createPirClient(server, manifest) {
   const Module = await createPirModule();
   const alloc = Module._malloc, free = Module._free;
   const pptr=alloc(pp.byteLength); Module.HEAPU8.set(new Uint8Array(pp),pptr);
-  const init=Module._pir_client_init(pptr,pp.byteLength,manifest.db_rows,manifest.db_cols,manifest.record_bytes);
+  const init=Module._pir_client_init(pptr,pp.byteLength,BigInt(manifest.db_rows),BigInt(manifest.db_cols),manifest.record_bytes);
   free(pptr); if(init!==0) throw new Error(`PIR client init failed: ${init}`);
   function bytesToHeap(bytes){const p=alloc(bytes.byteLength);Module.HEAPU8.set(bytes,p);return p}
   function readHeap(p,n){return Module.HEAPU8.slice(p,p+n)}
