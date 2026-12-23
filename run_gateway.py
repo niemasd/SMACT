@@ -54,7 +54,7 @@ def main() -> None:
     allowed_origins = [
         item.strip()
         for item in os.environ.get(
-            "SMACT_CORS_ORIGINS",
+            "TAXAPIR_CORS_ORIGINS",
             "http://127.0.0.1:8000,http://localhost:8000",
         ).split(",")
         if item.strip()
@@ -65,7 +65,7 @@ def main() -> None:
         allowed_origins=allowed_origins,
     )
     print(
-        f"SMACT gateway on http://{args.host}:{args.port}; "
+        f"TaxaPIR gateway on http://{args.host}:{args.port}; "
         f"database={database_dir}",
         flush=True,
     )

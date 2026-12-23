@@ -1,6 +1,6 @@
 # Multibucket browser integration example
 
-This fixture is a small end-to-end check of the SMACT builder, native HintlessPIR worker, browser WebAssembly client, taxonomy handling, and local bucket cache.
+This fixture is a small end-to-end check of the TaxaPIR builder, native HintlessPIR worker, browser WebAssembly client, taxonomy handling, and local bucket cache.
 
 It is deliberately small and deterministic. It is a functional integration example, not a performance benchmark or a test of Kraken2 output compatibility.
 

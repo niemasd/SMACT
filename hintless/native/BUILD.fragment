@@ -1,7 +1,7 @@
 # DEPRECATED: this fragment is retained for historical reference only.
 #
 # The active application targets are defined in BUILD.bazel in this directory.
-# Build them from the SMACT root workspace:
+# Build them from the TaxaPIR root workspace:
 #
 #   bazel build //hintless/native:pir_server_stdio
 #   bazel build //hintless/native:pir_client_cli

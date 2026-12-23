@@ -38,7 +38,7 @@ The expected submodule revision is recorded in the root Git tree and is currentl
 
 ## Build
 
-From the SMACT repository root:
+From the TaxaPIR repository root:
 
 ```bash
 bazel build --config=wasm //hintless/wasm:pir_client

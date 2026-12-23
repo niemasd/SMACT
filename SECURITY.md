@@ -2,7 +2,7 @@
 
 ## Project status
 
-SMACT is a research/engineering prototype. It has not undergone an independent security audit and must not be treated as a production-ready secure classification service.
+TaxaPIR is a research/engineering prototype. It has not undergone an independent security audit and must not be treated as a production-ready secure classification service.
 
 The plaintext development API in `server/app.py` exposes `/dev/bucket/{index}` and reveals the requested bucket index. It is for local development only. Do not expose it to a network.
 

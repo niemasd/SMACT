@@ -23,7 +23,7 @@ class Worker:
     def __init__(self, command: list[str], cwd: str | Path | None = None):
         self._temporary_cwd = cwd is None
         self.cwd = (
-            Path(tempfile.mkdtemp(prefix="smact-hintless-"))
+            Path(tempfile.mkdtemp(prefix="taxapir-hintless-"))
             if cwd is None
             else Path(cwd).resolve()
         )
@@ -121,7 +121,7 @@ def create_app(
 
     if allowed_origins is None:
         configured = os.environ.get(
-            "SMACT_CORS_ORIGINS",
+            "TAXAPIR_CORS_ORIGINS",
             "http://127.0.0.1:8000,http://localhost:8000",
         )
         allowed_origins = [
@@ -135,7 +135,7 @@ def create_app(
         finally:
             await asyncio.to_thread(worker.close)
 
-    app = FastAPI(title="SMACT HintlessPIR gateway", lifespan=lifespan)
+    app = FastAPI(title="TaxaPIR HintlessPIR gateway", lifespan=lifespan)
     app.state.worker = worker
     app.add_middleware(
         CORSMiddleware,

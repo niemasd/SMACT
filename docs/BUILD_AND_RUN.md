@@ -1,4 +1,4 @@
-# Build and run SMACT
+# Build and run TaxaPIR
 
 This guide describes the checked-in Bazel targets and the local browser workflow. The Python database builder can be exercised independently. A full browser run requires the native HintlessPIR worker and the compiled WebAssembly client.
 
@@ -7,8 +7,8 @@ This guide describes the checked-in Bazel targets and the local browser workflow
 For a new checkout:
 
 ```bash
-git clone --recurse-submodules https://github.com/niemasd/SMACT.git
-cd SMACT
+git clone --recurse-submodules https://github.com/niemasd/TaxaPIR.git
+cd TaxaPIR
 ```
 
 For an existing checkout:
@@ -39,7 +39,7 @@ pip install -r requirements.txt
 
 Python 3.10+ is required.
 
-Run the existing Python unit tests:
+Run the existing Python unit and gateway tests:
 
 ```bash
 python -m pytest -q
@@ -134,13 +134,13 @@ The gateway endpoints used by the browser are:
 
 The native worker preprocesses the database at startup. The first startup can take noticeably longer than later HTTP requests. The public-parameters endpoint returns HTTP 503 until the worker has emitted its parameters. The launcher uses a fresh temporary working directory, avoiding accidental reuse of stale public-parameter files from an earlier run.
 
-For a non-local frontend origin, set `SMACT_CORS_ORIGINS` to a comma-separated list of allowed origins, for example:
+For a non-local frontend origin, set `TAXAPIR_CORS_ORIGINS` to a comma-separated list of allowed origins, for example:
 
 ```bash
-SMACT_CORS_ORIGINS="https://example.org" python run_gateway.py
+TAXAPIR_CORS_ORIGINS="https://example.org" python run_gateway.py
 ```
 
-Do not use `*` for an internet-facing deployment. Put the gateway behind HTTPS outside local development.
+Do not use `*` for an internet-facing deployment. Put the gateway behind HTTPS outside local development. CORS is not authentication and does not make an internet-facing prototype deployment safe.
 
 ## 7. Start the browser frontend
 
@@ -198,7 +198,7 @@ Check that the gateway URL is correct and that `/manifest`, `/taxonomy`, and `/p
 ## Security notes
 
 - `server/app.py` is a plaintext development API and leaks the requested bucket index through `/dev/bucket/{index}`. It is not the PIR gateway.
-- The HTTP gateway should be deployed behind HTTPS outside local development.
+- The HTTP gateway should be deployed behind HTTPS outside local development, and the current prototype should not be exposed as a public service.
 - HintlessPIR is intended to hide the selected database record under its protocol assumptions. It does not hide client IP, timing, request count, or message sizes.
 - Avoid logging request bodies or client-side record indices.
 - The browser's LRU cache contains previously retrieved database buckets on the client.

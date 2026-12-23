@@ -1,8 +1,10 @@
-# SMACT
+# TaxaPIR
 
-SMACT is a research prototype for taxonomic classification using minimizer lookups over a fixed-record database and a browser client backed by HintlessPIR.
+**PIR-Based Taxonomic Classification Using Minimizer Indexes**
 
-> **Project status:** SMACT is an engineering prototype. It is not a production-ready secure classifier or a drop-in Kraken2 replacement. Its minimizer and classification algorithms are documented baselines, not bit-for-bit Kraken2 implementations. See [Kraken2 compatibility](docs/COMPATIBILITY.md) and [Security](SECURITY.md).
+TaxaPIR is a research prototype for taxonomic classification using minimizer lookups over a fixed-record database and a browser client backed by HintlessPIR.
+
+> **Project status:** TaxaPIR is an engineering prototype. It is not a production-ready secure classifier or a drop-in Kraken2 replacement. Its minimizer and classification algorithms are documented baselines, not bit-for-bit Kraken2 implementations. See [Kraken2 compatibility](docs/COMPATIBILITY.md) and [Security](SECURITY.md).
 
 ## Repository layout
 
@@ -11,7 +13,7 @@ SMACT is a research prototype for taxonomic classification using minimizer looku
 - `hintless/` — native and WebAssembly adapters around the pinned Google HintlessPIR dependency.
 - `web/` — browser FASTQ interface, sequential PIR requests, and a bounded local LRU bucket cache.
 - `examples/multibucket/` — small integration fixture with expected classifications.
-- `tests/` — unit tests for the Python builder components.
+- `tests/` — unit and gateway smoke tests.
 
 ## Requirements
 
@@ -22,8 +24,8 @@ The full browser/PIR workflow additionally requires Bazel 9.4.0, Emscripten 3.1.
 Clone with the HintlessPIR submodule:
 
 ```bash
-git clone --recurse-submodules https://github.com/niemasd/SMACT.git
-cd SMACT
+git clone --recurse-submodules https://github.com/niemasd/TaxaPIR.git
+cd TaxaPIR
 ```
 
 For an existing checkout, initialize or update the pinned submodule:
@@ -98,6 +100,10 @@ The minimizer implementation is a transparent canonical rolling-minimizer baseli
 
 The intended privacy layer is HintlessPIR. PIR does not hide client IP address, timing, request count, or message sizes. Do not expose the plaintext development endpoint or an unreviewed prototype deployment to the public internet. See [SECURITY.md](SECURITY.md) and [HintlessPIR integration](hintless/INTEGRATION.md).
 
+## How to cite
+
+Citation metadata is provided in [`CITATION.cff`](CITATION.cff). GitHub can use this file to display a citation for the repository. See [CHANGELOG.md](CHANGELOG.md) for project changes.
+
 ## License
 
 The top-level `LICENSE` contains the GNU General Public License, version 3. The HintlessPIR submodule and other dependencies retain their own license and notice requirements; consult their upstream license files before redistribution.
@@ -111,3 +117,4 @@ The top-level `LICENSE` contains the GNU General Public License, version 3. The 
 - [Kraken2 compatibility notes](docs/COMPATIBILITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
+- [Citation metadata](CITATION.cff)

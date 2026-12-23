@@ -1,6 +1,5 @@
-
 module(
-    name = "smact",
+    name = "taxapir",
     version = "0.1.0",
 )
 
@@ -53,9 +52,7 @@ archive_override(
     ],
 )
 
-
 bazel_dep(name = "rules_cc", version = "0.2.17")
-
 bazel_dep(name = "platforms", version = "1.0.0")
 
 register_toolchains("//tools/wasm_probe:wasm_toolchain")

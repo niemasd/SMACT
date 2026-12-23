@@ -15,5 +15,5 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     server = ThreadingHTTPServer(("127.0.0.1", 8000), Handler)
-    print("SMACT frontend: http://127.0.0.1:8000", flush=True)
+    print("TaxaPIR frontend: http://127.0.0.1:8000", flush=True)
     server.serve_forever()

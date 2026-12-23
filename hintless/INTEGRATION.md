@@ -1,6 +1,6 @@
 # HintlessPIR integration
 
-SMACT uses Google's Hintless SimplePIR implementation as a pinned Git submodule.
+TaxaPIR uses Google's Hintless SimplePIR implementation as a pinned Git submodule.
 
 - Upstream: <https://github.com/google/hintless_pir>
 - Paper: <https://eprint.iacr.org/2023/1733>
@@ -9,11 +9,11 @@ SMACT uses Google's Hintless SimplePIR implementation as a pinned Git submodule.
 
 ## Initialize the dependency
 
-Clone SMACT with submodules:
+Clone TaxaPIR with submodules:
 
 ```bash
-git clone --recurse-submodules https://github.com/niemasd/SMACT.git
-cd SMACT
+git clone --recurse-submodules https://github.com/niemasd/TaxaPIR.git
+cd TaxaPIR
 ```
 
 Or initialize the dependency in an existing checkout:
