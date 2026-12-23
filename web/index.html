@@ -1,5 +1,5 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PIR Taxonomic Classifier</title><link rel="stylesheet" href="style.css"></head>
-<body><main><h1>PIR Taxonomic Classifier</h1><p class="warning">Requires the compiled HintlessPIR WebAssembly client (pir_client.js / pir_client.wasm) and native PIR gateway.</p>
+<body><main><h1>PIR Taxonomic Classifier</h1><p class="warning">Requires the compiled HintlessPIR WebAssembly client (pir_client.js) and native PIR gateway.</p>
 <section><label>Server URL <input id="server" value="http://localhost:8080"></label><label>FASTQ file <input id="fastq" type="file" accept=".fastq,.fq,.txt"></label><label>LRU cache size (MB) <input id="cache" type="number" min="0" value="64"></label><button id="run">Classify sequentially</button></section>
 <pre id="status">Load a FASTQ file to begin.</pre><table><thead><tr><th>Read</th><th>TaxID</th><th>Minimizers</th><th>Cache hits</th></tr></thead><tbody id="results"></tbody></table></main><script src="pir_client.js"></script><script type="module" src="app.js"></script></body></html>
