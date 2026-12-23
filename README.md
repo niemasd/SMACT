@@ -1,85 +1,80 @@
-# PIR Taxonomic Classifier — initial prototype
+# SMACT
 
-A reproducible proof-of-concept scaffold for Kraken2-inspired minimizer classification with a PIR-ready fixed-record database and a browser client.
+SMACT is a prototype for taxonomic classification using minimizer lookups over a fixed-record database and a browser client backed by HintlessPIR.
 
-## Important status / security boundary
+> **Project status:** This is an engineering prototype, not a production-ready secure classifier or a drop-in Kraken2 replacement. The minimizer and classification algorithms are documented baselines. See [Kraken2 compatibility](docs/COMPATIBILITY.md) and the security notes below.
 
-This repository is an **engineering prototype**, not yet an end-to-end secure PIR classifier.
+## What is in the repository?
 
-- `builder/` builds an exact, deterministic minimizer → LCA index from FASTA files and NCBI-style `nodes.dmp`.
-- `server/` provides a local **plaintext development transport** so the full data path can be tested. It is deliberately named and documented as insecure.
-- `hintless/` documents the native HintlessPIR integration boundary and pins the upstream repository URL. Native C++ adapters are supplied in `hintless/native/` and a browser C ABI wrapper is supplied in `hintless/wasm/`. They call the upstream HintlessPIR `Client` and `Server` APIs and use the upstream protobuf wire types. The adapters are source-level integration code and still need compiling/debugging in the upstream Bazel workspace.
-- `web/` provides a FASTQ browser UI, sequential lookups, a bounded LRU bucket cache, and classification scaffolding.
-- The minimizer routine is a deterministic, transparent baseline. It is **not claimed to be bit-for-bit Kraken2-compatible**. Exact compatibility requires porting Kraken2's `MinimizerScanner` behavior (including spaced-seed mask, hash/toggle masks, ambiguity handling, and minimizer grouping) and validating against upstream fixtures.
+- `builder/` — builds a deterministic minimizer-to-taxonomy database from FASTA and NCBI-style `nodes.dmp`.
+- `server/` — HTTP gateway for a persistent native HintlessPIR worker. The older local plaintext server is for development only.
+- `hintless/` — native and WebAssembly adapters around Google's HintlessPIR implementation.
+- `web/` — browser FASTQ interface, sequential PIR requests, and a bounded local LRU bucket cache.
+- `examples/multibucket/` — small reproducible integration fixture with known expected classifications.
 
-The first milestone is reproducible data + exact lookup semantics. The second is replacing the development transport with actual HintlessPIR without changing the index/classifier API.
+## Requirements
 
-## Quick start (Python 3.10+)
+The Python database builder requires Python 3.10+ and the packages in `requirements.txt`.
+
+The complete browser/PIR workflow additionally requires the toolchain versions and dependencies described in [the WebAssembly build guide](hintless/wasm/BUILDING.md), plus a working native HintlessPIR server build. Native and WebAssembly builds depend on the upstream HintlessPIR source and its C++ dependency graph.
+
+## Quick start: build a database
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pytest
-```
 
-Build a tiny test database:
-
-```bash
 python -m builder.build \
-  --fasta examples/reference.fasta \
-  --nodes examples/nodes.dmp \
-  --output build/demo \
-  --k 5 --l 3 --spaces 0 \
-  --bucket-capacity 16 --load-factor 0.70
+  --fasta examples/multibucket/reference.fasta \
+  --nodes examples/multibucket/nodes.dmp \
+  --output build/multibucket \
+  --k 11 --l 9 --spaces 0 \
+  --bucket-capacity 8 --load-factor 0.50
 ```
 
-Start the **insecure local development server**:
+This creates `build/multibucket/manifest.json`, `buckets.bin`, and `nodes.dmp`. The fixture deliberately uses small minimizer parameters; they are not recommended production settings.
+
+## Run the browser integration example
+
+After building the native HintlessPIR worker and WebAssembly client, follow [Build and run](docs/BUILD_AND_RUN.md) to start the worker/gateway and frontend. In particular, serve the frontend with the repository's header-enabled server:
 
 ```bash
-python -m server.app --database build/demo --port 8080
+python web/serve.py
 ```
 
-Open `http://localhost:8080` (or serve `web/` with any static web server). Select `examples/reads.fastq`.
+Open <http://127.0.0.1:8000>, set the server URL to `http://localhost:8080` if that is where the gateway is listening, select `examples/multibucket/reads.fastq`, and run classification.
 
-For a full Standard database, supply the FASTA files and taxonomy extracted from a Kraken2 database build. The builder accepts multiple FASTA files by repeating `--fasta`. Do not assume the resulting assignments will exactly match Kraken2: see `docs/COMPATIBILITY.md`.
+See [the multibucket walkthrough](examples/multibucket/README.md) for expected TaxIDs and cache behavior.
+
+## Database builder input
+
+- Each FASTA header must contain `kraken:taxid|<numeric-taxid>`.
+- The TaxID must exist in the supplied NCBI-style `nodes.dmp`.
+- Supply multiple FASTA files by repeating `--fasta`.
+- The builder records input hashes and database parameters in `manifest.json`.
+
+This prototype expects FASTA input with TaxIDs already attached. It is not a converter for Kraken2's compact database format and does not automatically create accession-to-TaxID mappings.
 
 ## Database format
 
-- Every PIR logical record is one fixed-size bucket.
-- Each slot is `<QII`: 64-bit minimizer key, 32-bit TaxID, 32-bit flags.
-- Empty slots have flags `0`; occupied slots have flags bit 0 set, so minimizer key `0` is representable.
-- Bucket selection is a replaceable function: `bucket_index(minimizer, seed, bucket_count)`.
-- Collision resolution is exact linear probing within a bucket.
-- Builder fails rather than silently overflowing a bucket.
-- The manifest records parameters, hash seed, bucket count/capacity, taxonomy file hash, input file hashes, and format version.
+- The database is a fixed-record array of buckets.
+- Each slot is encoded as `<QII`: 64-bit minimizer key, 32-bit TaxID, and 32-bit flags.
+- The occupied flag distinguishes a stored key of zero from an empty slot.
+- Bucket selection and collision handling are deterministic for a given manifest.
+- The builder fails rather than silently overflowing a bucket.
+- The manifest records database dimensions, parameters, hashes, and format version.
 
-A 64-bit key is used for this prototype. This is suitable for the demonstrator, but a production format should define collision-free minimizer encoding or store a wider exact key where required.
+## Compatibility and security boundaries
 
-## What is and is not Kraken2 behavior
+The minimizer implementation is a transparent canonical rolling-minimizer baseline, not a bit-for-bit port of Kraken2's scanner. Browser scoring is also a baseline and should not be described as Kraken2-equivalent. See [COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-The default nucleotide settings are `k=35`, `l=31`, and `minimizer_spaces=7`. Kraken2's spaced-seed mask is constructed as `1` repeated `(l - 2s)` followed by `01` repeated `s`; its scanner has additional ordering/hash behavior. This prototype exposes `k`, `l`, and `spaces`, but its simple rolling canonical minimizer is an explicitly documented approximation until the upstream scanner is ported.
+The intended privacy layer is HintlessPIR. PIR does not hide client IP address, timing, request count, or message sizes. Do not expose the plaintext development endpoint or an unreviewed prototype deployment to the public internet. See [HintlessPIR integration](hintless/INTEGRATION.md).
 
-The LCA is computed across all taxa that contain a minimizer. The browser aggregates LCA votes up the taxonomy tree and chooses a deepest supported node. This is a transparent baseline, not a claim of exact Kraken2 classification equivalence.
+## Documentation
 
-## HintlessPIR integration
-
-Upstream: https://github.com/google/hintless_pir  
-Paper: https://eprint.iacr.org/2023/1733
-
-Google's implementation uses Bazel and C++ dependencies including SHELL, Eigen, and Abseil. Its documented public flow includes client request generation/recovery and server preprocessing/request handling. The adapter must:
-1. agree on `db_rows`, `db_cols`, record bit size, and cryptographic parameters;
-2. serialize one encrypted request per lookup;
-3. call the native server request handler;
-4. serialize the response;
-5. call client recovery;
-6. verify that recovered bytes are exactly one fixed-size bucket.
-
-See `hintless/INTEGRATION.md`. Do not expose the development server to the internet or use it for sensitive reads.
-
-## Security model
-
-The intended target is HintlessPIR's semi-honest, single-server computational privacy model. Even with real PIR, the server learns IP, timing, request count, and request/response sizes. The server does not learn the selected database index under the protocol assumptions. PIR does not prevent a client from enumerating the public database.
-
-
-See [`docs/BUILD_AND_RUN.md`](docs/BUILD_AND_RUN.md) for native build, gateway, and browser instructions. The native/WASM code is supplied as source and has not been compiled in this environment.
+- [Build and run the full application](docs/BUILD_AND_RUN.md)
+- [Multibucket browser integration walkthrough](examples/multibucket/README.md)
+- [WebAssembly client build](hintless/wasm/BUILDING.md)
+- [HintlessPIR integration boundary](hintless/INTEGRATION.md)
+- [Kraken2 compatibility notes](docs/COMPATIBILITY.md)

@@ -1,74 +1,178 @@
+# Build and run SMACT
 
-# Build and run guide
+This guide separates the Python database builder from the native HintlessPIR and browser components. The Python builder can be exercised independently; a complete browser run requires both a working native PIR worker and the compiled WebAssembly client.
 
-## 1. Build the offline database
+## 1. Prepare the Python environment
+
+From the repository root:
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
+
+The builder requires Python 3.10+.
+
+## 2. Build a database
+
+For the small included integration fixture:
+
+```bash
 python -m builder.build \
-  --fasta reference-with-kraken-taxids.fna \
-  --nodes nodes.dmp --output build/kraken-pir \
-  --k 35 --l 31 --spaces 7 --bucket-capacity 32
+  --fasta examples/multibucket/reference.fasta \
+  --nodes examples/multibucket/nodes.dmp \
+  --output build/multibucket \
+  --k 11 --l 9 --spaces 0 \
+  --bucket-capacity 8 --load-factor 0.50
 ```
 
-Manifest includes `db_rows`, `db_cols`, `record_bytes`, and `pir_record_count`. The builder pads the last PIR matrix row with empty buckets. Every bucket record is fixed size.
+Check that the output contains:
 
-The FASTA headers must contain `kraken:taxid|<numeric-taxid>`. For a real Kraken2 Standard build, export/prepare reference FASTA records with these headers and preserve the corresponding taxonomy. This prototype builder is not yet a converter for Kraken2's proprietary compact hash database.
-
-## 2. Build native HintlessPIR adapters
-
-Clone Google's upstream source at a fixed commit and use its Bazel workspace:
-
-```bash
-git clone https://github.com/google/hintless_pir third_party/hintless_pir
+```text
+build/multibucket/
+  buckets.bin
+  manifest.json
+  nodes.dmp
 ```
 
-Copy `hintless/native/pir_config.h`, `server_stdio.cc`, and `client_cli.cc` into the upstream checkout under `hintless_simplepir/` (adjust include paths). Merge `hintless/native/BUILD.fragment` into upstream `hintless_simplepir/BUILD`. Add the app source labels in the parent workspace or copy the source files into that package.
+The manifest contains the database dimensions (`db_rows`, `db_cols`), bucket count and capacity, record size, minimizer parameters, and input hashes. The PIR worker's matrix dimensions and record bit size must agree with this manifest.
 
-Build:
-```bash
-cd third_party/hintless_pir
-bazel build //hintless_simplepir:pir_server_stdio //hintless_simplepir:pir_client_cli
-```
+For a larger database, provide FASTA files whose headers contain `kraken:taxid|TAXID`, and repeat `--fasta` for each input file. The corresponding TaxIDs must exist in `nodes.dmp`. This builder does not convert a Kraken2 compact database or create accession-to-TaxID mappings.
 
-The app's `pir_config.h` uses the same example parameters as the upstream `HintlessSimplePir.EndToEndTest`. Those parameters are a starting point only; check database dimensions, record bit size, security, and performance before scaling.
+## 3. Build the native HintlessPIR worker
 
-## 3. Start the persistent PIR server
+Initialize/build the upstream HintlessPIR source and the SMACT native adapter according to [the integration guide](../hintless/INTEGRATION.md) and the repository's native build files.
 
-```bash
-./bazel-bin/hintless_simplepir/pir_server_stdio \
-  ../build/kraken-pir/buckets.bin \
-  "$(jq -r .db_rows ../build/kraken-pir/manifest.json)" \
-  "$(jq -r .db_cols ../build/kraken-pir/manifest.json)" \
-  "$(jq -r .record_bytes ../build/kraken-pir/manifest.json)"
-```
+The native worker must:
+- load `buckets.bin` using the matrix dimensions and record size from `manifest.json`;
+- preprocess the database once at startup;
+- emit `pir_public_params.pb` in its documented working directory;
+- accept one serialized HintlessPIR request per input line and write one serialized response per output line, using the adapter's documented framing.
 
-It preprocesses once, writes `pir_public_params.pb` in its working directory, then reads one hex-encoded serialized HintlessPirRequest per stdin line and writes one hex-encoded serialized HintlessPirResponse per stdout line. Keep stdout reserved for protocol responses; diagnostics go to stderr.
+**Important:** use the actual worker executable and argument order produced by your checked-out native build. Do not substitute the plaintext development server for this worker when evaluating PIR behavior.
 
-Start the HTTP gateway in a second terminal. The gateway launches/owns the worker process in production; the standalone command above is useful for local CLI experiments. Example gateway launcher:
+## 4. Start the HTTP gateway
+
+The gateway factory is `server.hintless_gateway.create_app(database_dir, worker_command)`. It starts and owns the worker process and exposes the manifest, taxonomy, public parameters, and query endpoints.
+
+Create a small launcher in the repository root (for example, `run_gateway.py`) and fill in `worker_command` with the executable and arguments from your native build:
 
 ```python
-from server.hintless_gateway import create_app
+import json
 import uvicorn
-m=json.load(open("build/kraken-pir/manifest.json"))
-cmd=["./pir_server_stdio","build/kraken-pir/buckets.bin",
-     str(m["db_rows"]),str(m["db_cols"]),str(m["record_bytes"])]
-uvicorn.run(create_app("build/kraken-pir",cmd),host="127.0.0.1",port=8080)
+from server.hintless_gateway import create_app
+
+database_dir = "build/multibucket"
+with open(f"{database_dir}/manifest.json") as f:
+    manifest = json.load(f)
+
+# Replace this list with the actual worker executable and CLI arguments
+# produced by your native HintlessPIR build. The worker must emit
+# pir_public_params.pb in its working directory.
+worker_command = [
+    "/absolute/path/to/pir_server",
+    "build/multibucket/buckets.bin",
+    str(manifest["db_rows"]),
+    str(manifest["db_cols"]),
+    str(manifest["record_bytes"]),
+]
+
+app = create_app(database_dir, worker_command)
+uvicorn.run(app, host="127.0.0.1", port=8080)
 ```
 
-For that snippet, add `import json`. The gateway keeps one worker alive, so preprocessing is not repeated per request. Run behind HTTPS in deployment. The request index is never included in the URL or HTTP metadata.
+Run it from the repository root:
 
-## 4. Build WebAssembly client
+```bash
+source .venv/bin/activate
+python run_gateway.py
+```
 
-The C ABI in `hintless/wasm/client_abi.cc` wraps the upstream client and protobuf request/response serialization. Build the complete dependency graph with an Emscripten toolchain; do not compile native objects and link them into wasm. Start with `hintless/wasm/BUILDING.md`. A Bazel emsdk toolchain is preferable because SHELL Encryption, Abseil, protobuf, Eigen, and the HintlessPIR client must all target wasm.
+The gateway endpoints used by the browser are:
 
-Copy generated `pir_client.js` and `pir_client.wasm` to `web/`. In `web/index.html`, load the generated module factory and import `createPirClient` from `pir_transport.js`. The client must initialize once with `/pir/public-params`, then issue sequential requests.
+| Endpoint | Purpose |
+|---|---|
+| `GET /manifest` | Database and minimizer metadata |
+| `GET /taxonomy` | Taxonomy parent/rank data |
+| `GET /pir/public-params` | Public HintlessPIR client parameters |
+| `POST /pir/query` | Serialized encrypted PIR request/response |
 
-## 5. Security notes
+The native worker preprocesses the database at startup. The first startup can take noticeably longer than later HTTP requests. Wait until the worker has emitted its public parameters before starting browser classification. If the endpoint returns HTTP 503, the public-parameter file is not available yet or is not in the gateway process's working directory.
 
-- Never enable the old `/dev/bucket/{index}` route outside local testing.
-- Use HTTPS. The server still sees IP, timing, request count, and message sizes.
-- Keep request/response bodies binary protobuf; no index in path, query, headers, or logs.
-- The server's public parameters are not secret. Protect the database files and deployment host normally.
-- The client cache stores already-retrieved buckets locally. Its contents are not a substitute for PIR.
+## 5. Build the WebAssembly client
+
+Follow [hintless/wasm/BUILDING.md](../hintless/wasm/BUILDING.md) using the pinned/checked-out upstream HintlessPIR source and the required Emscripten/Bazel toolchain.
+
+The resulting browser artifacts must be placed in `web/` with these names:
+
+```text
+web/
+  pir_client.js
+  pir_client.wasm
+```
+
+`pir_client.js` is generated by Emscripten and loads the corresponding `.wasm` file. Do not hand-edit or commit generated artifacts unless the repository's release process explicitly requires them.
+
+The browser code expects the generated module factory and the C ABI exports used by `web/pir_transport.js`. In particular, the WebAssembly build must enable BigInt support (`-sWASM_BIGINT=1`) because the JavaScript transport passes 64-bit values as JavaScript `BigInt`.
+
+## 6. Start the browser frontend
+
+In a second terminal, from the repository root:
+
+```bash
+python web/serve.py
+```
+
+Open <http://127.0.0.1:8000>.
+
+Use the gateway URL in the **Server URL** field (normally `http://localhost:8080` when the gateway is running on the same machine). Select a FASTQ file and click **Classify sequentially**.
+
+Use `web/serve.py` rather than an arbitrary static server. It supplies the cross-origin isolation headers required by the WebAssembly/browser runtime:
+
+- `Cross-Origin-Opener-Policy: same-origin`
+- `Cross-Origin-Embedder-Policy: require-corp`
+
+The frontend and gateway use different ports. The gateway currently enables CORS for the browser requests.
+
+## 7. Verify the integration
+
+Use the reproducible fixture and expected results in [examples/multibucket/README.md](../examples/multibucket/README.md).
+
+The browser status line reports processed reads and local cache hits. The current client performs sequential lookups. Repeated reads should reuse cached bucket records, reducing the number of PIR requests after the first read has populated the cache.
+
+## Troubleshooting
+
+### `PIR public parameters are not ready` / HTTP 503
+
+The worker has not completed preprocessing, or `pir_public_params.pb` was written somewhere other than the gateway's working directory. Check the worker's stderr and working directory. Do not repeatedly restart a worker that is still preprocessing.
+
+### Browser cannot load the WASM module
+
+Confirm both `pir_client.js` and `pir_client.wasm` are in `web/`, and that the JavaScript file references the correct WASM filename. Check the browser developer console for the failing URL.
+
+### `SharedArrayBuffer` or cross-origin isolation errors
+
+Use `python web/serve.py` and verify the two COOP/COEP response headers are present on the frontend response.
+
+### BigInt conversion or 64-bit argument errors
+
+Rebuild the WebAssembly module with `-sWASM_BIGINT=1`. Use the repository's current `web/pir_transport.js`; do not mix it with an older generated client ABI.
+
+### Port 8080 is already in use
+
+Find and stop the old gateway/worker process before starting another instance. A failed gateway shutdown can leave its native worker running. Check the process list and verify which process owns the port before restarting.
+
+### Browser loads the page but classification fails
+
+Check that the gateway URL is correct and that `/manifest`, `/taxonomy`, and `/pir/public-params` return successfully. Then inspect the gateway and worker stderr. The browser sends sequential requests to `/pir/query`; the worker must remain alive and preserve the expected line-oriented protocol.
+
+## Security notes
+
+- The HTTP gateway should be deployed behind HTTPS outside local development.
+- The PIR protocol is intended to hide the selected database record from the server under its protocol assumptions. It does not hide client IP, timing, request count, or message sizes.
+- Do not expose a plaintext development endpoint as though it were PIR.
+- Avoid logging request bodies or any client-side record index.
+- The browser's LRU cache contains previously retrieved database buckets on the client.

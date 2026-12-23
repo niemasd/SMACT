@@ -1,54 +1,91 @@
-# WebAssembly client build
+# Build the HintlessPIR browser client
 
-This C ABI wraps the real upstream `hintless_simplepir::Client` and protobuf wire messages. It is deliberately byte-oriented so JavaScript only transports protobuf bytes; it does not implement cryptography.
+The browser client is a WebAssembly build of the native HintlessPIR client adapter. JavaScript transports serialized protobuf request/response bytes; it does not implement the PIR cryptography.
 
-The first build attempt should be native, then Emscripten. Google's upstream repository uses Bazel. Emscripten support for this dependency graph is not guaranteed: Eigen, Abseil, protobuf, SHELL Encryption, and architecture-specific Highway code may need platform guards or scalar Highway.
-
-Example after cloning this application under `pir-taxonomic-classifier` and placing HintlessPIR as `third_party/hintless_pir`:
-
-```bash
-source /path/to/emsdk/emsdk_env.sh
-cd third_party/hintless_pir
-# Build upstream library targets and protobuf first. Use the upstream MODULE.bazel
-# / WORKSPACE configuration and the application BUILD target.
-bazel build //hintless_simplepir:client //hintless_simplepir:serialization_cc_proto
-```
-
-The application BUILD target in this repository is a template: add it to the upstream workspace (or use a Bazel module dependency) and map the labels to the upstream exported targets. Then compile with Emscripten's clang toolchain or a registered emsdk Bazel toolchain:
-
-```bash
-em++ -std=c++20 -O3 -flto \
-  -Ithird_party/hintless_pir \
-  hintless/wasm/client_abi.cc \
-  <upstream HintlessPIR client + LinPIR + LWE + SHELL Encryption + protobuf objects> \
-  -sMODULARIZE=1 -sEXPORT_NAME=createPirModule \
-  -sALLOW_MEMORY_GROWTH=1 -sWASM_BIGINT=1 \
-  -sEXPORTED_FUNCTIONS='["_malloc","_free","_pir_client_init","_pir_generate_request","_pir_recover_response","_pir_free"]' \
-  -sEXPORTED_RUNTIME_METHODS='["HEAPU8"]' \
-  -o web/pir_client.js
-```
-
-This is a link recipe, not a claim that every upstream native dependency is currently Emscripten-clean. A robust route is a Bazel emsdk toolchain so every dependency is rebuilt for wasm; do not link native `.o` files into wasm.
-
-# WebAssembly client build
-
-SMACT builds the real upstream Hintless SimplePIR client for WebAssembly. The C ABI exposes byte-oriented protobuf messages; JavaScript transports encrypted requests and responses but does not implement cryptography.
+> **Build status:** The dependency graph includes upstream HintlessPIR, SHELL Encryption, protobuf, Abseil, Eigen, and related C++ dependencies. Emscripten compatibility depends on the exact upstream revision and toolchain. Treat the commands below as a build procedure to validate against the checked-out source, not as a guarantee that every upstream dependency is already Emscripten-clean.
 
 ## Requirements
 
-- Debian's Emscripten package (tested with 3.1.69).
-- LLVM/LLD 19.
-- Node.js.
-- Bazel 9.4.0.
-- The HintlessPIR Git submodule initialized.
+Use the toolchain versions documented by the current repository environment/build configuration. The documented setup has used:
 
-The compiler and toolchain are installed through Debian packages. No separate EMSDK download is required.
+- Emscripten (`emcc` and `em++`);
+- LLVM/LLD;
+- Node.js;
+- Bazel;
+- the HintlessPIR source dependency initialized at the revision expected by this checkout.
 
-Verify the installation:
+Verify the tools before building:
 
 ```bash
 emcc --version
 em++ --version
 node --version
+bazel --version
 em-config EMSCRIPTEN_ROOT
 ```
+
+Initialize the HintlessPIR dependency using the repository's configured submodule/dependency mechanism. If it is a Git submodule:
+
+```bash
+git submodule update --init --recursive
+```
+
+If the checkout does not define HintlessPIR as a submodule, use the source location and revision specified by the repository's native build configuration. Do not silently substitute an arbitrary upstream revision.
+
+## Build approach
+
+Build the native HintlessPIR adapter first and confirm it works with the matching upstream APIs. Then build the client and all transitive dependencies for WebAssembly. Do not link native `.o` files into a WebAssembly binary.
+
+A Bazel Emscripten toolchain is preferable because it ensures that protobuf, SHELL Encryption, Abseil, Eigen, and all other dependencies are compiled for the same target. Architecture-specific dependencies may require supported scalar implementations or platform guards.
+
+The C ABI source is `hintless/wasm/client_abi.cc`. Its exported operations are consumed by `web/pir_transport.js`.
+
+## Required Emscripten settings and exports
+
+The generated module must:
+- use a modularized factory named `createPirModule` (or match the factory name imported by the browser code);
+- enable `-sWASM_BIGINT=1`, because the JavaScript transport passes 64-bit arguments as `BigInt`;
+- allow memory growth if required by the client;
+- export the C ABI functions used by `web/pir_transport.js`;
+- expose the heap view used by the transport.
+
+The current transport expects these C exports:
+
+```text
+_malloc
+_free
+_pir_client_init
+_pir_generate_request
+_pir_recover_response
+_pir_free
+```
+
+It also expects the Emscripten `HEAPU8` view.
+
+## Output files
+
+Place the generated artifacts in `web/`:
+
+```text
+web/pir_client.js
+web/pir_client.wasm
+```
+
+The HTML loads `pir_client.js`; the module loader must be able to find the matching `.wasm` file. Keep the generated JavaScript and WASM files from the same build.
+
+## Verify in the browser
+
+Start the gateway and frontend as described in [docs/BUILD_AND_RUN.md](../../docs/BUILD_AND_RUN.md). The frontend must be served with the COOP/COEP headers provided by:
+
+```bash
+python web/serve.py
+```
+
+Then run the [multibucket integration fixture](../../examples/multibucket/README.md). It exercises species-level results, a mixed-genus result, an all-ambiguous read, and repeated-read cache reuse.
+
+## Common failures
+
+- **BigInt conversion errors:** rebuild with `-sWASM_BIGINT=1` and use the current `web/pir_transport.js`.
+- **Module or WASM file not found:** ensure both generated files are in `web/` and the JS loader points to the matching WASM filename.
+- **Cross-origin isolation errors:** serve the frontend using `python web/serve.py`; a generic static server may omit required COOP/COEP headers.
+- **Linker failures in dependencies:** confirm every dependency is being compiled for the WebAssembly target. Native object files cannot be linked into the WASM module.
