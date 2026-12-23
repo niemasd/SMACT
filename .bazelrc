@@ -1,0 +1,7 @@
+build:wasm --platforms=//tools/wasm_probe:wasm_platform
+build:wasm --cpu=wasm
+build:wasm --jobs=2
+build:wasm --copt=-pthread
+build:wasm --cxxopt=-std=c++20
+build:wasm --strategy=CppLink=local
+build:wasm --per_file_copt=external/glog.*/src/.*\.cc@-UHAVE_UNWIND

@@ -29,3 +29,26 @@ em++ -std=c++20 -O3 -flto \
 ```
 
 This is a link recipe, not a claim that every upstream native dependency is currently Emscripten-clean. A robust route is a Bazel emsdk toolchain so every dependency is rebuilt for wasm; do not link native `.o` files into wasm.
+
+# WebAssembly client build
+
+SMACT builds the real upstream Hintless SimplePIR client for WebAssembly. The C ABI exposes byte-oriented protobuf messages; JavaScript transports encrypted requests and responses but does not implement cryptography.
+
+## Requirements
+
+- Debian's Emscripten package (tested with 3.1.69).
+- LLVM/LLD 19.
+- Node.js.
+- Bazel 9.4.0.
+- The HintlessPIR Git submodule initialized.
+
+The compiler and toolchain are installed through Debian packages. No separate EMSDK download is required.
+
+Verify the installation:
+
+```bash
+emcc --version
+em++ --version
+node --version
+em-config EMSCRIPTEN_ROOT
+```

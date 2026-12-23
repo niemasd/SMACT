@@ -17,7 +17,7 @@ inline hintless_pir::hintless_simplepir::Parameters MakeParameters(
       .gadget_log_bs={16,16},
       .error_variance=8,
       .prng_type=rlwe::PRNG_TYPE_HKDF,
-      .rows_per_block=1024
+      .rows_per_block=64
     },
     .prng_type=rlwe::PRNG_TYPE_HKDF
   };

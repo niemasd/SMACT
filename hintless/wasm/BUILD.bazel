@@ -1,0 +1,25 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_binary(
+    name = "pir_client",
+    srcs = [
+        "client_abi.cc",
+        "//hintless/native:pir_config.h",
+    ],
+    deps = [
+        "@hintless_pir//hintless_simplepir:client",
+        "@hintless_pir//hintless_simplepir:parameters",
+        "@hintless_pir//hintless_simplepir:serialization_cc_proto",
+    ],
+    linkopts = [
+        "-sMODULARIZE=1",
+        "-sEXPORT_NAME=createPirModule",
+        "-sSINGLE_FILE=1",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sWASM_BIGINT=1",
+        "-sEXPORTED_FUNCTIONS=[\"_malloc\",\"_free\",\"_pir_client_init\",\"_pir_generate_request\",\"_pir_recover_response\",\"_pir_free\"]",
+        "-sEXPORTED_RUNTIME_METHODS=[\"HEAPU8\"]",
+    ],
+)
